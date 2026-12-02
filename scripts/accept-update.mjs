@@ -1,3 +1,4 @@
+import {renderReport} from './render-update-report.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -21,12 +22,15 @@ for(const r of next.routes){
 }
 await fs.mkdir('maintenance',{recursive:true});
 if(changed){
+ const markdown=await renderReport({report,old,next,readOld:id=>read('data/routes/'+id+'.json'),readNext:id=>read(candidate+'/routes/'+id+'.json')});
  const active=path.resolve('data');
  assert.equal(active,path.join(process.cwd(),'data'));
  await fs.rm(active,{recursive:true});
  await fs.mkdir(active,{recursive:true});
  for(const name of ['network.json','coverage.json','routes']) await fs.cp(path.join(candidate,name),path.join(active,name),{recursive:true});
  report.requiresReview=false;report.activeUnchanged=false;report.candidate='validated GitHub Actions candidate';
+ await fs.writeFile('maintenance/latest-update.md',markdown);
+ if(process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,markdown+'\n');
  await fs.writeFile('maintenance/latest-update.json',JSON.stringify(report,null,2));
  await fs.copyFile(path.join(candidate,'download-manifest.json'),'maintenance/download-manifest.json');
 }
